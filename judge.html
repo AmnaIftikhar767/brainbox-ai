@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BrainBox AI · Judge Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: judge console. Round controls on top, players table on the left, secret test bank on the right.
+   Projector view hides the answers and shows a big leaderboard. */
+:root{
+  --bg:#0a0f1e; --panel:#111a33; --panel2:#0d1428; --line:rgba(148,163,209,.16); --fg:#eef2ff; --muted:#93a0c4;
+  --blue:#5b7cff; --cyan:#2dd4bf; --gold:#f59e0b; --green:#22c55e; --red:#ef4444; --violet:#818cf8; --ink:#fff;
+  --display:"Sora","Segoe UI",system-ui,sans-serif; --body:"Inter","Segoe UI",system-ui,sans-serif; --mono:"JetBrains Mono",Consolas,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);min-height:100vh;-webkit-font-smoothing:antialiased;
+  background-image:radial-gradient(900px 500px at 10% -10%,rgba(91,124,255,.18),transparent 60%),radial-gradient(rgba(148,163,209,.08) 1px,transparent 1px);background-size:auto,26px 26px;background-attachment:fixed;
+  padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));padding-block:18px 30px}
+.wrap{max-width:1500px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1,h2,h3{font-family:var(--display);margin:0;line-height:1.15;letter-spacing:-.02em}
+button,input,select{font:600 14.5px var(--body);border-radius:10px}
+button{border:0;padding:10px 16px;cursor:pointer;background:var(--blue);color:#fff;box-shadow:0 1px 0 rgba(255,255,255,.15) inset;transition:background .15s}
+button:hover{background:#3d5cf5}
+button.ghost{background:rgba(255,255,255,.04);color:var(--fg);box-shadow:inset 0 0 0 1px rgba(148,163,209,.28)} button.ghost:hover{background:rgba(255,255,255,.08)}
+button.danger{background:rgba(239,68,68,.08);color:#f87171;box-shadow:inset 0 0 0 1px rgba(239,68,68,.5)}
+button.cyan{background:var(--blue)} button.green{background:var(--green)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
+input{padding:11px 12px;border:1px solid rgba(148,163,209,.28);background:var(--panel2);color:var(--fg);min-width:0}
+.panel{position:relative;background:linear-gradient(180deg,rgba(22,33,63,.9),rgba(17,26,51,.9));border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 20px 50px -24px rgba(0,0,0,.7)}
+.label{font:600 12px var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px}
+.brand .logo-ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#5b7cff,#2dd4bf)}
+.logo-ic svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2}
+.brand h1{font-size:clamp(20px,2.2vw,26px)} .brand .a{color:var(--fg)} .brand .b{color:var(--cyan)} .brand .c{color:var(--muted);font-weight:500}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.live{display:inline-flex;align-items:center;gap:8px;font:600 13px var(--body);color:#4ade80;padding:6px 12px;border-radius:999px;background:rgba(34,197,94,.08);border:1px solid rgba(34,197,94,.3)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 1.6s infinite}
+.live.off{color:#f87171;background:rgba(239,68,68,.08);border-color:rgba(239,68,68,.3)} .live.off i{background:var(--red);animation:none}
+@keyframes pulse{50%{opacity:.3}}
+.rounds{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.rbtn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--fg);text-align:left;box-shadow:none}
+.rbtn:hover{background:#16213f}
+.rbtn b{font:600 18px var(--display)} .rbtn span{color:var(--muted);font-weight:500;font-size:13px}
+.rbtn.now{border-color:var(--blue);background:rgba(91,124,255,.12);box-shadow:0 0 0 3px rgba(91,124,255,.18)}
+.rbtn.done{border-color:rgba(34,197,94,.5)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat b{display:block;font:600 32px var(--display);font-variant-numeric:tabular-nums;margin-top:4px}
+.grid{display:grid;grid-template-columns:1.5fr 1fr;gap:16px;align-items:start}
+.tablewrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:760px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:hover{background:rgba(255,255,255,.02)}
+th{font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+td.num{text-align:right} th.num{text-align:right}
+td.total{font:600 18px var(--mono);color:var(--fg);text-align:right}
+td.name b{display:block;font-weight:600} td.name small{color:var(--muted)}
+.pill{display:inline-block;font:600 12px var(--body);border-radius:999px;padding:3px 10px;border:1px solid}
+.pill.ready{color:#4ade80;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.08)} .pill.train{color:#93a6ff;border-color:rgba(91,124,255,.45);background:rgba(91,124,255,.08)}
+.ans{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.ans.ok{color:#4ade80} .ans.bad{color:#f87171} .ans.wait{color:var(--muted)}
+.bank{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tcard{border-radius:12px;background:var(--panel2);border:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}
+.tcard .pic{font-size:44px;line-height:1;height:48px}
+.tcard .nm{font-weight:600;font-size:13px;min-height:2.4em;display:grid;place-items:center}
+.tcard .key{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+.tcard.sent{border-color:rgba(129,140,248,.5)} .tcard.cur{border-color:var(--blue);box-shadow:0 0 0 3px rgba(91,124,255,.2)}
+.tcard button{width:100%;padding:7px}
+.current{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.current .pic{font-size:84px;line-height:1;padding:14px;border-radius:16px;background:var(--panel2);border:1px solid var(--line)}
+.current h2{font-size:26px}
+.bar{height:8px;border-radius:999px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:10px}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#5b7cff,#2dd4bf)}
+.emo{display:inline-block;width:1em;height:1em;vertical-align:-.12em}.emo img{width:100%;height:100%;display:block}
+.gate{max-width:400px;margin:14vh auto 0;display:flex;flex-direction:column;gap:12px;text-align:center}
+.notice{border-color:rgba(239,68,68,.5)} .notice h2{color:#f87171;font-size:20px;margin-bottom:6px}
+.msg{min-height:1.4em;font-weight:600}
+/* projector view */
+.proj-only{display:none}
+body.proj .judge-only{display:none!important}
+body.proj .proj-only{display:block}
+.bigboard{display:flex;flex-direction:column;gap:8px}
+.bigboard .rowb{display:grid;grid-template-columns:60px 1fr auto;gap:14px;align-items:center;padding:14px 20px;border-radius:14px;background:var(--panel);border:1px solid var(--line);font:600 24px var(--display)}
+.bigboard .rowb:nth-child(1){border-color:var(--gold);background:rgba(245,158,11,.08)} .bigboard .rowb b{color:var(--cyan);font-variant-numeric:tabular-nums}
+@media (max-width:1000px){ .grid{grid-template-columns:1fr} .stats{grid-template-columns:repeat(2,1fr)} .rounds{grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<div class="panel gate" id="gate" hidden>
+  <div class="center" style="display:flex;justify-content:center"><span class="logo-ic" style="width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(135deg,#5b7cff,#2dd4bf)"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 9h.01M9 14c1.5 1.3 4.5 1.3 6 0"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></span></div><h1 style="font-size:26px">BrainBox AI · Judge Console</h1>
+  <p style="color:var(--muted);margin:0">Enter the Judge PIN.</p>
+  <form id="pinForm" style="display:flex;gap:8px"><input id="pinIn" type="password" inputmode="numeric" placeholder="PIN" style="flex:1" aria-label="PIN"><button type="submit">Open</button></form>
+  <p id="pinErr" style="color:var(--red);margin:0;font-weight:800"></p>
+</div>
+
+<div class="wrap" id="main">
+  <div class="top">
+    <div class="brand"><span class="logo-ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9h.01M15 9h.01M9 14c1.5 1.3 4.5 1.3 6 0"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3"/></svg></span><div><div class="label">AI Competition</div><h1><span class="a">BrainBox</span> <span class="b">AI</span> <span class="c">· Judge Console</span></h1></div></div>
+    <div class="actions">
+      <span class="live" id="live"><i></i><span id="liveTxt">Connecting…</span></span>
+      <button class="ghost" id="projBtn" type="button">📽️ Projector view</button>
+      <button class="ghost judge-only" id="csvBtn" type="button">⬇ CSV</button>
+    </div>
+  </div>
+  <div class="panel notice" id="notice" hidden></div>
+
+  <div class="rounds judge-only" id="rounds"></div>
+  <div class="stats">
+    <div class="panel stat"><span class="label">Players</span><b id="sPlayers">0</b></div>
+    <div class="panel stat"><span class="label">Models ready</span><b id="sReady" style="color:var(--green)">0</b></div>
+    <div class="panel stat"><span class="label">Pictures sent (round)</span><b id="sSent" style="color:var(--cyan)">0</b></div>
+    <div class="panel stat"><span class="label">Top score</span><b id="sTop" style="color:var(--gold)">0</b></div>
+  </div>
+
+  <div class="panel" id="curBox" hidden>
+    <div class="current"><div class="pic" id="cPic"></div>
+      <div><span class="label">Picture on every screen now</span><h2 id="cName"></h2>
+        <div class="judge-only" style="margin-top:4px">Correct answer: <b id="cKey"></b></div>
+        <div style="margin-top:6px;font-weight:800" id="cStats"></div><div class="bar"><i id="cBar" style="width:0"></i></div></div></div>
+  </div>
+
+  <div class="grid judge-only">
+    <div class="panel"><div class="top" style="margin-bottom:8px"><h2 style="font-size:22px">Players</h2><span class="label" id="roundLbl"></span></div>
+      <div class="tablewrap"><table><thead><tr><th>#</th><th>Player</th><th>Class</th><th>Model</th><th class="num">Taught</th><th class="num">Data quality</th><th>Current picture</th><th class="num">Round</th><th class="num">Total</th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+    <div class="panel"><h2 style="font-size:22px;margin-bottom:4px">Secret test pictures</h2><p class="label" style="margin-bottom:10px" id="bankLbl">Start a round first</p>
+      <div class="bank" id="bank"></div><p class="msg" id="msg"></p></div>
+  </div>
+
+  <div class="proj-only panel"><h2 style="font-size:30px;margin-bottom:12px">🏆 Leaderboard</h2><div class="bigboard" id="bigboard"></div></div>
+
+  <div class="actions judge-only" style="justify-content:flex-end">
+    <button class="ghost" id="endBtn" type="button">🏁 End competition (show final scores)</button>
+    <button class="danger" id="resetBtn" type="button">Reset everything</button>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function emo(e){ const cp=Array.from(e).map(c=>c.codePointAt(0).toString(16)).filter(x=>x!=="fe0f").join("-");
+  return `<span class="emo"><img src="https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/${cp}.svg" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${e}'}))"></span>`; }
+let pin=""; try{ pin=sessionStorage.getItem("rt-pin")||""; }catch(e){}
+let D=null, lastOk=0, lastSig="";
+async function call(a, body){
+  const r = await fetch(`api/rt?a=${a}${pin?`&pin=${encodeURIComponent(pin)}`:""}`, body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});
+  const j = await r.json().catch(()=>({})); return {status:r.status, data:j};
+}
+async function load(){
+  try{
+    const {status,data} = await call("judge");
+    if (status===401){ $("main").hidden=true; $("gate").hidden=false; $("pinErr").textContent = pin?"Wrong PIN":""; return; }
+    if (status===503||status===404){ $("notice").hidden=false; $("notice").innerHTML = status===404?`<h2>Open this page from the live website</h2><p>Use your Vercel link, for example your-site.vercel.app/judge.html.</p>`:`<h2>Database is not connected</h2><p>Vercel → Storage → connect Upstash for Redis to this project, then Redeploy.</p>`; setLive(false,"Not connected"); return; }
+    if (status!==200) throw 0;
+    $("notice").hidden=true; $("gate").hidden=true; $("main").hidden=false;
+    const sig = JSON.stringify({s:data.state, p:data.players});
+    D=data; lastOk=Date.now(); setLive(true);
+    if (sig !== lastSig){ lastSig = sig; render(); }
+  }catch(e){ setLive(false,"Connection lost, retrying…"); }
+}
+function setLive(on,t){ $("live").classList.toggle("off",!on); $("liveTxt").textContent = on?"Live":t; }
+$("pinForm").onsubmit=e=>{ e.preventDefault(); pin=$("pinIn").value.trim(); try{sessionStorage.setItem("rt-pin",pin);}catch(e){} load(); };
+
+function render(){
+  const st=D.state, r=st.round, R=D.rounds[r-1];
+  // round buttons
+  $("rounds").innerHTML = D.rounds.map(x=>{ const cls = x.round===r?"now":(x.round<r?"done":"");
+    return `<button class="rbtn ${cls}" data-r="${x.round}" type="button"><b>${x.round===r?"▶ ":""}Round ${x.round}: ${esc(x.title)}</b><span>${x.round===r?(st.phase==="testing"?"Testing now":"Players are training"):(x.round<r?"Done · press to restart":"Press to start")} · ×${x.mult} points</span></button>`; }).join("");
+  document.querySelectorAll(".rbtn").forEach(b=>b.onclick=()=>startRound(+b.dataset.r, b));
+  const ps=D.players, ready=ps.filter(p=>p.rounds&&p.rounds[r]&&p.rounds[r].ready).length;
+  const sentRound = R ? st.tests.filter(t=>R.tests.some(x=>x.id===t)) : [];
+  $("sPlayers").textContent=ps.length; $("sReady").textContent=r?`${ready}/${ps.length}`:"–"; $("sSent").textContent=r?`${sentRound.length}/${R.tests.length}`:"–";
+  $("sTop").textContent=ps.length?ps[0].total:0;
+  $("roundLbl").textContent = r?`Round ${r} · ${R.title}`:(st.phase==="finished"?"Competition finished":"Waiting to start");
+  // current test
+  const cur = st.current && R && R.tests.find(t=>t.id===st.current);
+  $("curBox").hidden = !cur;
+  if (cur){ const cl=R.classes.find(c=>c.id===cur.label); const ans=ps.map(p=>p.answers&&p.answers[cur.id]).filter(Boolean); const ok=ans.filter(a=>a.correct).length;
+    $("cPic").innerHTML=emo(cur.emoji); $("cName").textContent=cur.name; $("cKey").innerHTML=`${emo(cl.emoji)} ${esc(cl.label)}`;
+    $("cStats").textContent=`${ans.length} robots answered · ${ok} correct (${ans.length?Math.round(100*ok/ans.length):0}%)`; $("cBar").style.width=(ans.length?100*ok/ans.length:0)+"%"; }
+  // players table
+  $("rows").innerHTML = ps.length ? ps.map((p,i)=>{ const pr=(p.rounds||{})[r]||{}; const a=cur&&p.answers&&p.answers[cur.id];
+    const cl=a&&R.classes.find(c=>c.id===a.label);
+    const ansHtml = !cur ? "–" : a ? `<span class="ans ${a.correct?'ok':'bad'}">${a.correct?'✓':'✗'} ${cl?emo(cl.emoji)+" "+esc(cl.label):"no answer"} <small style="color:var(--muted)">${a.conf}%</small></span>` : `<span class="ans wait">⏳ not locked</span>`;
+    return `<tr><td>${["🥇","🥈","🥉"][i]||i+1}</td><td class="name"><b>${esc(p.name)}</b><small>${esc(p.school||"")}</small></td><td>${esc(p.cls)}</td>
+      <td>${!r?"–":pr.ready?'<span class="pill ready">Ready ✅</span>':'<span class="pill train">Training</span>'}</td>
+      <td class="num">${pr.count??"–"}</td><td class="num">${pr.ready?pr.quality+"%"+(pr.traps?` <small style="color:var(--red)">+${pr.traps} trap</small>`:""):"–"}</td>
+      <td>${ansHtml}</td><td class="num">${r?(p.roundPts[r-1]||0):"–"}</td><td class="total">${p.total}</td></tr>`; }).join("")
+    : `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">No players yet. Players appear here when they press Start Training.</td></tr>`;
+  // test bank
+  $("bankLbl").textContent = r ? `Round ${r} · click Send to show a picture on every screen` : "Start a round first";
+  $("bank").innerHTML = R ? R.tests.map(t=>{ const cl=R.classes.find(c=>c.id===t.label), sent=st.tests.includes(t.id);
+    const ans=ps.map(p=>p.answers&&p.answers[t.id]).filter(Boolean), ok=ans.filter(a=>a.correct).length;
+    return `<div class="tcard ${sent?'sent':''} ${st.current===t.id?'cur':''}"><div class="pic">${emo(t.emoji)}</div><div class="nm">${esc(t.name)}</div>
+      <span class="key" style="--c:${cl.color}">${emo(cl.emoji)} ${esc(cl.label)}</span>
+      ${sent?`<small style="font-weight:800">${ok}/${ans.length} correct</small>`:""}
+      <button type="button" class="${sent?'ghost':'cyan'}" data-t="${t.id}">${st.current===t.id?'On screen':sent?'Send again':'Send ▶'}</button></div>`; }).join("") : "";
+  document.querySelectorAll("#bank button[data-t]").forEach(b=>b.onclick=()=>sendTest(b.dataset.t,b));
+  // projector leaderboard
+  $("bigboard").innerHTML = ps.slice(0,10).map((p,i)=>`<div class="rowb"><span>${["🥇","🥈","🥉"][i]||i+1}</span><span>${esc(p.name)} <small style="color:var(--muted);font-size:16px">${esc(p.cls)} ${esc(p.school||"")}</small></span><b>${p.total}</b></div>`).join("") || `<p style="color:var(--muted)">No scores yet.</p>`;
+}
+async function startRound(r, btn){
+  if (D.state.round===r && !btn.dataset.sure){ btn.dataset.sure="1"; btn.querySelector("span").textContent="Press again to restart this round's training"; return; }
+  const {status,data}=await call("start",{round:r}); $("msg").textContent = status===200?`Round ${r} started. Players can train now.`:(data.error||"Could not start"); lastSig=""; load();
+}
+async function sendTest(tid, btn){ btn.disabled=true; const {status,data}=await call("send",{tid}); $("msg").textContent = status===200?"Picture sent to every screen.":(data.error||"Could not send"); lastSig=""; load(); }
+$("endBtn").onclick=async e=>{ const b=e.target; if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="Press again: every screen shows final scores"; return; } await call("end",{}); b.dataset.sure=""; b.textContent="🏁 End competition (show final scores)"; load(); };
+$("resetBtn").onclick=async e=>{ const b=e.target; if(!b.dataset.sure){ b.dataset.sure="1"; b.textContent="Press again to delete ALL players and scores"; setTimeout(()=>{b.dataset.sure="";b.textContent="Reset everything";},5000); return; } await call("reset",{}); b.dataset.sure=""; b.textContent="Reset everything"; load(); };
+$("projBtn").onclick=()=>{ document.body.classList.toggle("proj"); $("projBtn").textContent = document.body.classList.contains("proj")?"🧑‍⚖️ Judge view":"📽️ Projector view"; };
+$("csvBtn").onclick=()=>{ if(!D) return; const head=["Rank","Name","Class","School",...D.rounds.map(r=>"Round "+r.round),"Total","Correct","Answered"];
+  const lines=D.players.map((p,i)=>[i+1,p.name,p.cls,p.school,...p.roundPts,p.total,p.correct,p.answered].map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(","));
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+[head.join(","),...lines].join("\n")],{type:"text/csv"})); a.download="brainbox-ai-results.csv"; a.click(); };
+load(); setInterval(load, 2500);
+</script>
+</body>
+</html>
